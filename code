@@ -1,0 +1,19 @@
+SRC=$(osascript -e 'POSIX path of (choose folder with prompt "Choose the folder that contains your .flp files")'); \
+WAV_OUT=$(osascript -e 'POSIX path of (choose folder with prompt "Choose the output folder for WAV files")'); \
+command -v exiftool >/dev/null 2>&1 || { echo "exiftool not found. Run: brew install exiftool"; exit 1; }; \
+TMP="$(mktemp -d)"; \
+trap 'rm -rf "$TMP"' EXIT; \
+setopt NULL_GLOB; \
+open -W "/Applications/FL Studio 2025.app" --args -R -Ewav -F"$SRC" -O"$TMP"; \
+cd "$TMP" || exit 1; \
+for wav in *.wav; do \
+  [ -f "$wav" ] || continue; \
+  bpm="$(exiftool -s3 -Tempo "$wav" 2>/dev/null || true)"; \
+  [ -n "$bpm" ] || continue; \
+  bpm="${bpm%.*}"; \
+  base="${wav%.wav}"; \
+  new="${base}-${bpm}"; \
+  mv -n -- "$wav" "${new}.wav"; \
+done; \
+find "$TMP" -maxdepth 1 -type f -size 0 -name '[0-9]*' ! -name '*[!0-9]*' -delete; \
+mv -n -- *.wav "$WAV_OUT"/ 2>/dev/null || true
